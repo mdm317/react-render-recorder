@@ -1,11 +1,11 @@
 ---
 name: improve-perf
-description: Make a React interaction faster by recording a per-step baseline with react-render-recorder, having one subagent per scenario derive candidate fixes and measure them one by one against it, and stashing every fix that improves its target step without regressing another. Use when the user wants to speed up an interaction, cut commits or re-renders, or mentions "성능 개선", "렌더링 최적화", "commit 줄이기", or "render perf". For a thorough pass, use improve-perf-deep instead.
+description: Make a React interaction faster by recording a per-step baseline with react-render-recorder, having one subagent per scenario derive candidate fixes from it and one subagent per candidate measure it against that baseline, and stashing every fix that improves its target step without regressing another. Use when the user wants to speed up an interaction, cut commits or re-renders, or mentions "성능 개선", "렌더링 최적화", "commit 줄이기", or "render perf". For a thorough pass, use improve-perf-deep instead.
 ---
 
 # Render Performance
 
-Record a per-step baseline for what the user wants faster, then hand each scenario to its own subagent, which derives candidate fixes from the recording and measures them one by one against that baseline, and give the user one stash per fix that improves its target step without making another step worse.
+Record a per-step baseline for what the user wants faster, then have one subagent per scenario derive candidate fixes from its recordings and one subagent per candidate apply and measure it against that baseline, and give the user one stash per fix that improves its target step without making another step worse.
 
 **Core principle:** trust only numbers you recorded yourself.
 
@@ -21,13 +21,19 @@ The user may describe the target any way they like — a page, a component, a sy
 
 When the request names one action — a click, a page load — record it without asking. When it names something broader, like a component or a whole page, propose the scenarios and steps you would record in one line and wait for the user to confirm or adjust them before recording.
 
-Write the replay script per `measurement.md` so it runs every scenario, or only the ones named as arguments, and run it until the counts repeat. The baseline is the per-step table it prints.
+Write the replay script per `measurement.md` so it runs every scenario, or only the ones named as arguments, and run it until the counts repeat. The baseline is the per-step table it prints, together with the recordings it saved on that last run.
 
-## 2. Improve each scenario
+## 2. Find candidates
 
-Before the first scenario, check that the code under test has no uncommitted changes. If it does, ask the user to commit or stash them first. The recorder script stays in place.
+Spawn one subagent per scenario. Tell it to read and follow `<this skill's base directory>/references/find-candidates.md`, and give it its scenario, the per-step baseline table for that scenario, and the paths of that scenario's baseline recordings. They only read, so run them in parallel.
 
-For each scenario, spawn one subagent and wait for it before starting the next — they share a working tree, dev server, and browser. Tell it to read and follow `<this skill's base directory>/references/improve-scenario.md`, and give it the replay script path, the per-step baseline table for every scenario, its scenario, and the candidates earlier scenarios already stashed, so it skips the same causes.
+When all have returned, merge their lists. When two candidates fix the same cause, keep the one with the larger expected gain and hold the other as its fallback, measured only if the kept one is discarded.
+
+## 3. Evaluate each candidate
+
+Before the first candidate, check that the code under test has no uncommitted changes. If it does, ask the user to commit or stash them first. The recorder script stays in place.
+
+For each candidate, in order, spawn one subagent and wait for it before starting the next — they share a working tree, dev server, and browser. Tell it to read and follow `<this skill's base directory>/references/evaluate-candidate.md`, and give it the replay script path, the per-step baseline table for every scenario, and the candidate's entry as the finding subagent wrote it.
 
 Every candidate starts from the original code and is compared with the same baseline; nothing carries over between them. Never commit, push, or apply a stash — the user picks which stashes to apply.
 
