@@ -21,7 +21,7 @@ The user may describe the target any way they like — a page, a component, a sy
 
 When the request names one action — a click, a page load — record it without asking. When it names something broader, like a component or a whole page, propose the scenarios and steps you would record in one line and wait for the user to confirm or adjust them before recording.
 
-Write the replay script per `measurement.md` so it runs every scenario, or only the ones named as arguments, and run it until the counts repeat. The baseline is the per-step table it prints, together with the recordings it saved on that last run.
+Write the replay script per `measurement.md` so it runs every scenario, or only the ones named as arguments, and run it until the counts repeat. The baseline is the per-step table it prints, together with the recordings it saved on that last run. The subagents that read those recordings can't re-read them, so the script must save them only once no `Resolving…` remains.
 
 ## 2. Find candidates
 
@@ -33,7 +33,7 @@ When all have returned, merge their lists. When two candidates fix the same caus
 
 Before the first candidate, check that the code under test has no uncommitted changes. If it does, ask the user to commit or stash them first. The recorder script stays in place.
 
-For each candidate, in order, spawn one subagent and wait for it before starting the next — they share a working tree, dev server, and browser. Tell it to read and follow `<this skill's base directory>/references/evaluate-candidate.md`, and give it the replay script path, the per-step baseline table for every scenario, and the candidate's entry as the finding subagent wrote it.
+For each candidate, in order, spawn one subagent and wait for it before starting the next — they share a working tree, dev server, and browser. After each one returns, run `git status`; if anything it touched is still changed, stop and tell the user instead of starting the next. Tell it to read and follow `<this skill's base directory>/references/evaluate-candidate.md`, and give it the replay script path, the per-step baseline table for every scenario, and the candidate's entry as the finding subagent wrote it.
 
 Every candidate starts from the original code and is compared with the same baseline; nothing carries over between them. Never commit, push, or apply a stash — the user picks which stashes to apply.
 

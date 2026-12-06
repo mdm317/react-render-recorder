@@ -28,7 +28,7 @@ If a commit may be a recorder artifact, keep its candidate but mark it `suspecte
 
 One entry per candidate, in order. Each entry must stand on its own — the subagent that applies it sees only that entry, not your reasoning:
 
-- **target**: the step, and the commit and component it targets
+- **target**: the scenario and step, and the commit and component it targets
 - **cause**: the state or context value it subscribes to, the prop whose identity changes, or the commit that only copies a value somewhere else — with the recording lines that show it
 - **expected**: the number it should move, e.g. `open` rendered 14 → 6
 - **change**: the files and lines to edit, and what to change in them
