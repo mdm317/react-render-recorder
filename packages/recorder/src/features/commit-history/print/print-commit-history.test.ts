@@ -542,6 +542,45 @@ describe("hook caller source formatting", () => {
   });
 });
 
+describe("print-commit-history context changes in the default view", () => {
+  it("shows a component re-rendered only by context, with the context value as its line", () => {
+    const lines = buildCommitSectionLines([
+      makeChange("Panel", [{ hookIndex: 0, hookName: "State", prev: 0, next: 1 }], 2),
+      makeChange("Consumer", [], 1, {
+        context: true,
+        contextChanges: [
+          {
+            contextName: "Context",
+            providerName: "Panel",
+            prev: { count: 0, theme: "light" },
+            next: { count: 1, theme: "light" },
+          },
+        ],
+      }),
+      makeChange("Leaf", [], 0),
+    ]);
+
+    expect(lines).toEqual([
+      "- Panel:",
+      "  - hook[0] State: 0 → 1",
+      "- Consumer:",
+      "  - Context (provider Panel): changed fields:",
+      "      count: 0 → 1",
+    ]);
+  });
+
+  it("does not mark a commit with only context changes as having no changes", () => {
+    const lines = buildCommitSectionLines([
+      makeChange("Consumer", [], 0, {
+        context: true,
+        contextChanges: [{ contextName: "Context", providerName: null, prev: 0, next: 1 }],
+      }),
+    ]);
+
+    expect(lines).toEqual(["- Consumer:", "  - Context: 0 → 1"]);
+  });
+});
+
 describe("print-commit-history with includeAllRenders", () => {
   const options = { ...DEFAULT_COMMIT_HISTORY_FORMAT_OPTIONS, includeAllRenders: true };
 
@@ -572,6 +611,56 @@ describe("print-commit-history with includeAllRenders", () => {
       "  • Context changed",
       "- ClassComp:",
       "  • State changed: (count)",
+    ]);
+  });
+
+  it("lists each changed context value with its provider", () => {
+    const lines = buildCommitSectionLines(
+      [
+        makeChange("Consumer", [], 0, {
+          context: true,
+          contextChanges: [
+            { contextName: "CountContext", providerName: "Panel", prev: 0, next: 1 },
+            {
+              contextName: "Context",
+              providerName: "Panel",
+              prev: { user: "a", role: "x" },
+              next: { user: "b", role: "x" },
+            },
+          ],
+        }),
+      ],
+      options,
+    );
+
+    expect(lines).toEqual([
+      "- Consumer:",
+      "  • Context changed:",
+      "    - CountContext (provider Panel): 0 → 1",
+      "    - Context (provider Panel): changed fields:",
+      '        user: "a" → "b"',
+    ]);
+  });
+
+  it("names each line's own provider and omits it for a context default", () => {
+    const lines = buildCommitSectionLines(
+      [
+        makeChange("Consumer", [], 0, {
+          context: true,
+          contextChanges: [
+            { contextName: "ThemeContext", providerName: "App", prev: "light", next: "dark" },
+            { contextName: "CountContext", providerName: null, prev: 0, next: 1 },
+          ],
+        }),
+      ],
+      options,
+    );
+
+    expect(lines).toEqual([
+      "- Consumer:",
+      "  • Context changed:",
+      '    - ThemeContext (provider App): "light" → "dark"',
+      "    - CountContext: 0 → 1",
     ]);
   });
 

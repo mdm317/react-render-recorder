@@ -1,5 +1,6 @@
 import "./App.css";
 
+import { ContextChangeButton, ObjectContextChangeButton } from "./buttons/ContextChangeButton";
 import { CustomHookButton } from "./buttons/CustomHookButton";
 import { DebugValueButton } from "./buttons/DebugValueButton";
 import { DoubleUpdateEffectButton } from "./buttons/DoubleUpdateEffectButton";
@@ -124,6 +125,28 @@ export function App() {
           </div>
         </div>
         <ParentCascadeButton />
+      </div>
+
+      <div className="row">
+        <div className="row__label">
+          <div className="row__label-title">Context change · memo consumer</div>
+          <div className="row__label-sub">
+            Provider value changes; the memo consumer re-renders only because of context, while the
+            memo non-consumer bails out.
+          </div>
+        </div>
+        <ContextChangeButton />
+      </div>
+
+      <div className="row">
+        <div className="row__label">
+          <div className="row__label-title">Context change · object value</div>
+          <div className="row__label-sub">
+            Provider passes a new object each render: count changes, theme stays equal, and the
+            increment function is recreated.
+          </div>
+        </div>
+        <ObjectContextChangeButton />
       </div>
 
       <div className="row">
