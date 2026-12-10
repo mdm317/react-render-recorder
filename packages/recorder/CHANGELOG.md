@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/mdm317/react-render-recorder/compare/v0.3.0...v0.3.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **recorder:** show changed context values with their provider ([#23](https://github.com/mdm317/react-render-recorder/issues/23)) ([ccc051a](https://github.com/mdm317/react-render-recorder/commit/ccc051abb70bc89780fe634dd70a7a26b607023e))
+
 ## [0.3.0](https://github.com/mdm317/react-render-recorder/compare/v0.2.2...v0.3.0) (2026-11-08)
 
 
