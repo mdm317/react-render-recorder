@@ -169,6 +169,7 @@ describe("buildCommitHistoryLines", () => {
         kind: "component",
         displayName: "Foo",
         hookChanged: true,
+        contextChanged: false,
         selfDuration: 0.5,
       },
       { kind: "render-reason", reason: { kind: "hooks-changed", hookCount: 1 } },

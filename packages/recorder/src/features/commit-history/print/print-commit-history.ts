@@ -26,9 +26,8 @@ function printRenderReason(reason: RenderReason): string {
     case "first-mount":
       return "This is the first time the component rendered.";
     case "context-changed":
-      return reason.keys == null
-        ? "• Context changed"
-        : `• Context changed: (${reason.keys.join(", ")})`;
+      if (reason.keys != null) return `• Context changed: (${reason.keys.join(", ")})`;
+      return reason.contextCount > 0 ? "• Context changed:" : "• Context changed";
     case "hooks-changed":
       if (reason.hookCount === 0) return "• Hooks changed";
       return reason.hookCount === 1 ? "• Hook changed:" : "• Hooks changed:";
@@ -42,7 +41,7 @@ function printRenderReason(reason: RenderReason): string {
 }
 
 function printLines(line: HistoryLine, options: CommitHistoryFormatOptions): string[] {
-  // hook lines nest under the "• Hooks changed:" reason when every render is listed
+  // hook and context lines nest under their reason when every render is listed
   const hookIndent = options.includeAllRenders ? "  " : "";
   switch (line.kind) {
     case "commit":
@@ -53,7 +52,7 @@ function printLines(line: HistoryLine, options: CommitHistoryFormatOptions): str
     case "no-hook-changes":
       return options.includeAllRenders ? [] : ["(no hook changes)"];
     case "component": {
-      if (!line.hookChanged && !options.includeAllRenders) return [];
+      if (!line.hookChanged && !line.contextChanged && !options.includeAllRenders) return [];
       const durationSuffix = options.includeRenderDuration
         ? ` (${formatDurationMsInline(line.selfDuration)})`
         : "";
@@ -71,6 +70,12 @@ function printLines(line: HistoryLine, options: CommitHistoryFormatOptions): str
     }
     case "render-reason":
       return options.includeAllRenders ? [`  ${printRenderReason(line.reason)}`] : [];
+    case "context": {
+      const providerSuffix = line.providerName == null ? "" : ` (provider ${line.providerName})`;
+      return [
+        `${hookIndent}  - ${line.contextName}${providerSuffix}: ${printChangeSummary(line.changeSummary)}`,
+      ];
+    }
     case "field":
       return [
         `${hookIndent}      ${line.path}: ${formatValueForLLM(line.prev)} → ${formatValueForLLM(line.next)}`,

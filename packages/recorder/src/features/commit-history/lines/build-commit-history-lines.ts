@@ -3,6 +3,7 @@ import type {
   CommitHistoryHookChange,
 } from "@/features/commit-history/resolve-hook-sources";
 import type { HookSourceResolution } from "@/features/source/resolve-hook-source";
+import type { ContextValueChange } from "@react-record/devtools-api";
 import { buildValueChange, type ValueChange } from "./build-value-change";
 
 export type CommitHistoryLines = { summary: HistorySummary; lines: HistoryLine[] };
@@ -24,13 +25,15 @@ export type HistoryLine =
       mountedComponentCount: number;
       rerenderedComponentCount: number;
     }
-  // no component in the commit changed a hook
+  // no component in the commit changed a hook or read a changed context value
   | { kind: "no-hook-changes" }
   | {
       kind: "component";
       displayName: string | null;
       // false: the component rendered without a hook change
       hookChanged: boolean;
+      // true: a context value the component read changed
+      contextChanged: boolean;
       selfDuration: number;
     }
   | {
@@ -43,10 +46,18 @@ export type HistoryLine =
     }
   // follows its component in DevTools' "Why did this render?" order
   | { kind: "render-reason"; reason: RenderReason }
-  // follows a hook line whose changeSummary is "changed-fields"; may be absent when only
-  // function references changed
+  // follows a "context-changed" reason; providerName: null when the value is the context default
+  | {
+      kind: "context";
+      contextName: string;
+      providerName: string | null;
+      changeSummary: HookChangeSummary;
+    }
+  // follows a hook or context line whose changeSummary is "changed-fields"; may be absent when
+  // only function references changed
   | { kind: "field"; path: string; prev: unknown; next: unknown }
-  // last line under a "changed-fields" hook: paths whose function value was replaced by another function
+  // last line under a "changed-fields" hook or context: paths whose function value was replaced by
+  // another function
   | { kind: "function-references"; paths: string[] }
   // callerSource: the line in the component body that leads to this hook; the same location as source
   // when the component called the hook directly
@@ -62,7 +73,8 @@ export type HookChangeSummary =
 export type RenderReason =
   | { kind: "first-mount" }
   // keys: null when React only reports that some context changed
-  | { kind: "context-changed"; keys: string[] | null }
+  // contextCount: the context lines that follow
+  | { kind: "context-changed"; keys: string[] | null; contextCount: number }
   // hookCount: the hook lines that follow
   | { kind: "hooks-changed"; hookCount: number }
   | { kind: "props-changed"; keys: string[] }
@@ -98,23 +110,14 @@ function buildComponentLine(component: CommitHistoryFiberChange): HistoryLine {
     kind: "component",
     displayName,
     hookChanged: component.didHooksChange,
+    contextChanged: component.context === true,
     selfDuration,
   };
 }
 
-// the hook line, one field line per value change, then one line gathering function → function paths
-function buildHookChangedLines(hook: CommitHistoryHookChange): HistoryLine[] {
-  const { hookName, ancestorPath } = splitHookPath(hook);
-  const valueChange = buildValueChange(hook.prev, hook.next);
-  const lines: HistoryLine[] = [
-    {
-      kind: "hook",
-      hookIndex: hook.hookIndex,
-      hookName,
-      ancestorPath,
-      changeSummary: buildChangeSummary(valueChange),
-    },
-  ];
+// one field line per value change, then one line gathering function → function paths
+function buildFieldLines(valueChange: ValueChange): HistoryLine[] {
+  const lines: HistoryLine[] = [];
   const functionReferencePaths: string[] = [];
   for (const diff of valueChange.diffs ?? []) {
     if (isFunctionReferenceChange(diff.prev, diff.next)) functionReferencePaths.push(diff.path);
@@ -124,6 +127,44 @@ function buildHookChangedLines(hook: CommitHistoryHookChange): HistoryLine[] {
     lines.push({ kind: "function-references", paths: functionReferencePaths });
   }
   return lines;
+}
+
+// the hook line, then its field lines
+function buildHookChangedLines(hook: CommitHistoryHookChange): HistoryLine[] {
+  const { hookName, ancestorPath } = splitHookPath(hook);
+  const valueChange = buildValueChange(hook.prev, hook.next);
+  return [
+    {
+      kind: "hook",
+      hookIndex: hook.hookIndex,
+      hookName,
+      ancestorPath,
+      changeSummary: buildChangeSummary(valueChange),
+    },
+    ...buildFieldLines(valueChange),
+  ];
+}
+
+// the "Context changed" reason, then one line per changed context value
+function buildContextChangedLines(
+  keys: string[] | null,
+  contextChanges: ContextValueChange[],
+): HistoryLine[] {
+  return [
+    buildRenderReasonLine({ kind: "context-changed", keys, contextCount: contextChanges.length }),
+    ...contextChanges.flatMap(({ contextName, providerName, prev, next }): HistoryLine[] => {
+      const valueChange = buildValueChange(prev, next);
+      return [
+        {
+          kind: "context",
+          contextName,
+          providerName,
+          changeSummary: buildChangeSummary(valueChange),
+        },
+        ...buildFieldLines(valueChange),
+      ];
+    }),
+  ];
 }
 
 function buildRenderReasonLine(reason: RenderReason): HistoryLine {
@@ -139,7 +180,7 @@ function buildComponentChangeLines(component: CommitHistoryFiberChange): History
   const { context } = component;
   if (context === true || (Array.isArray(context) && context.length > 0)) {
     const keys = context === true ? null : context;
-    lines.push(buildRenderReasonLine({ kind: "context-changed", keys }));
+    lines.push(...buildContextChangedLines(keys, component.contextChanges ?? []));
   }
   if (component.didHooksChange) {
     const hooks = component.hooks ?? [];
@@ -192,7 +233,7 @@ export function buildCommitHistoryLines(
       rerenderedComponentCount: fiberChanges.length - mountedComponentCount,
     });
     const components = [...fiberChanges].sort((a, b) => b.selfDuration - a.selfDuration);
-    if (!components.some((change) => change.didHooksChange)) {
+    if (!components.some((change) => change.didHooksChange || change.context === true)) {
       lines.push({ kind: "no-hook-changes" });
     }
 
